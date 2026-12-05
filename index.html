@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>每日血壓紀錄</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 40px; }
+    header { background: #0f766e; color: #fff; padding: 16px 20px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header p { margin: 4px 0 0; font-size: .82rem; opacity: .9; }
+    .container { max-width: 720px; margin: 16px auto; padding: 0 14px; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; color: #0f766e; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .person-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .person-btn { border: 1.5px solid #cbd5e1; background: #fff; color: #334155; padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: .92rem; }
+    .person-btn.active { background: #0f766e; color: #fff; border-color: #0f766e; font-weight: 600; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 560px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: .82rem; color: #475569; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 1rem; background: #fff; }
+    button { border: none; border-radius: 10px; padding: 10px 16px; font-size: .95rem; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: #0f766e; color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: .82rem; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    .stat-box { background: #f8fafc; border-radius: 10px; padding: 10px; }
+    .stat-num { font-size: 1.25rem; font-weight: 700; color: #0f766e; }
+    .stat-label { font-size: .78rem; color: #64748b; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { padding: 9px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { color: #475569; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .76rem; font-weight: 600; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef9c3; color: #854d0e; }
+    .high { background: #fee2e2; color: #991b1b; }
+    .hint { font-size: .8rem; color: #64748b; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>每日血壓紀錄</h1>
+    <p id="currentPersonHint">目前記錄對象：本人</p>
+  </header>
+
+  <div class="container">
+    <!-- 1. 人員切換與新增 -->
+    <div class="card">
+      <h2>1. 選擇或新增記錄人員</h2>
+      <div class="person-bar" id="personBar"></div>
+      <div class="row">
+        <input type="text" id="newPersonName" placeholder="輸入新成員姓名或稱呼（例如：媽媽）" style="flex:1; min-width:180px;" />
+        <button class="btn-secondary" onclick="addPerson()">＋ 新增人員</button>
+      </div>
+    </div>
+
+    <!-- 2. 每日血壓輸入 -->
+    <div class="card">
+      <h2>2. 記錄今日血壓</h2>
+      <form id="bpForm" onsubmit="saveLog(event)">
+        <div class="grid-3">
+          <div>
+            <label for="systolic">收縮壓（mmHg）</label>
+            <input type="number" id="systolic" min="60" max="260" required placeholder="例如 118" />
+          </div>
+          <div>
+            <label for="diastolic">舒張壓（mmHg）</label>
+            <input type="number" id="diastolic" min="40" max="160" required placeholder="例如 76" />
+          </div>
+          <div>
+            <label for="pulse">脈搏（次/分）</label>
+            <input type="number" id="pulse" min="35" max="220" required placeholder="例如 72" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <label for="measuredAt">測量時間</label>
+            <input type="datetime-local" id="measuredAt" required />
+          </div>
+          <div>
+            <label for="note">備註（選填）</label>
+            <input type="text" id="note" placeholder="例如：起床後、服藥前" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px;">
+          <button type="submit" class="btn-primary" style="flex:1;">儲存這筆紀錄</button>
+          <button type="button" class="btn-secondary" onclick="exportCSV()">匯出 CSV 報表</button>
+        </div>
+        <p class="hint">一般成人參考標準：收縮壓低於 120 且舒張壓低於 80 mmHg；實際目標請依醫師指示為準。</p>
+      </form>
+    </div>
+
+    <!-- 3. 近期平均摘要 -->
+    <div class="card">
+      <h2>3. 近期平均摘要</h2>
+      <div class="stats">
+        <div class="stat-box">
+          <div class="stat-num" id="avgSys">--</div>
+          <div class="stat-label">平均收縮壓</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="avgDia">--</div>
+          <div class="stat-label">平均舒張壓</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="avgPulse">--</div>
+          <div class="stat-label">平均脈搏</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 歷史紀錄 -->
+    <div class="card">
+      <h2>4. 歷史紀錄明細</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>血壓</th>
+              <th>脈搏</th>
+              <th>狀態</th>
+              <th>備註</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "bp_tracker_v1";
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      activePersonId: "me",
+      people: [{ id: "me", name: "本人" }],
+      logs: []
+    };
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function setDefaultTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      document.getElementById("measuredAt").value = now.toISOString().slice(0, 16);
+    }
+
+    function getStatusBadge(sys, dia) {
+      if (sys < 120 && dia < 80) return '<span class="badge ok">正常</span>';
+      if (sys < 130 && dia < 80) return '<span class="badge warn">偏高</span>';
+      return '<span class="badge high">偏高/留意</span>';
+    }
+
+    function renderPeople() {
+      const bar = document.getElementById("personBar");
+      bar.innerHTML = "";
+      state.people.forEach(p => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "person-btn" + (p.id === state.activePersonId ? " active" : "");
+        btn.textContent = p.name;
+        btn.onclick = () => {
+          state.activePersonId = p.id;
+          saveState();
+          renderAll();
+        };
+        bar.appendChild(btn);
+      });
+      const current = state.people.find(p => p.id === state.activePersonId) || state.people[0];
+      document.getElementById("currentPersonHint").textContent = `目前記錄對象：${current.name}`;
+    }
+
+    function addPerson() {
+      const input = document.getElementById("newPersonName");
+      const name = input.value.trim();
+      if (!name) return;
+      const id = "p_" + Date.now();
+      state.people.push({ id, name });
+      state.activePersonId = id;
+      input.value = "";
+      saveState();
+      renderAll();
+    }
+
+    function saveLog(e) {
+      e.preventDefault();
+      const sys = Number(document.getElementById("systolic").value);
+      const dia = Number(document.getElementById("diastolic").value);
+      const pulse = Number(document.getElementById("pulse").value);
+      const measuredAt = document.getElementById("measuredAt").value;
+      const note = document.getElementById("note").value.trim();
+
+      state.logs.unshift({
+        id: "log_" + Date.now(),
+        personId: state.activePersonId,
+        systolic: sys,
+        diastolic: dia,
+        pulse,
+        measuredAt,
+        note
+      });
+
+      document.getElementById("systolic").value = "";
+      document.getElementById("diastolic").value = "";
+      document.getElementById("pulse").value = "";
+      document.getElementById("note").value = "";
+      setDefaultTime();
+      saveState();
+      renderAll();
+    }
+
+    function deleteLog(id) {
+      state.logs = state.logs.filter(item => item.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function renderLogsAndStats() {
+      const personLogs = state.logs
+        .filter(l => l.personId === state.activePersonId)
+        .sort((a, b) => b.measuredAt.localeCompare(a.measuredAt));
+
+      const tbody = document.getElementById("logTableBody");
+      if (personLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">尚無紀錄，請在上方輸入第一筆血壓</td></tr>';
+        document.getElementById("avgSys").textContent = "--";
+        document.getElementById("avgDia").textContent = "--";
+        document.getElementById("avgPulse").textContent = "--";
+        return;
+      }
+
+      const avg = arr => Math.round(arr.reduce((a, b) => a + b, 0) / arr.length);
+      document.getElementById("avgSys").textContent = avg(personLogs.map(l => l.systolic));
+      document.getElementById("avgDia").textContent = avg(personLogs.map(l => l.diastolic));
+      document.getElementById("avgPulse").textContent = avg(personLogs.map(l => l.pulse));
+
+      tbody.innerHTML = personLogs.map(l => `
+        <tr>
+          <td>${l.measuredAt.replace("T", " ")}</td>
+          <td><strong>${l.systolic}</strong> / ${l.diastolic}</td>
+          <td>${l.pulse}</td>
+          <td>${getStatusBadge(l.systolic, l.diastolic)}</td>
+          <td>${l.note || "-"}</td>
+          <td><button class="btn-danger" onclick="deleteLog('${l.id}')">刪除</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const current = state.people.find(p => p.id === state.activePersonId) || { name: "紀錄" };
+      const rows = [["人員", "測量時間", "收縮壓", "舒張壓", "脈搏", "備註"]];
+      state.logs
+        .filter(l => l.personId === state.activePersonId)
+        .forEach(l => rows.push([current.name, l.measuredAt.replace("T", " "), l.systolic, l.diastolic, l.pulse, l.note || ""]));
+
+      const csvContent = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${current.name}_血壓紀錄.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      renderPeople();
+      renderLogsAndStats();
+    }
+
+    setDefaultTime();
+    renderAll();
+  </script>
+</body>
+</html>
